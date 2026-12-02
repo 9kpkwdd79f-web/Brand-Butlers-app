@@ -663,6 +663,19 @@ body.desk .mhead > div:first-child { padding-top: 6px; }
 .sheet .cap { margin: 4px 4px -4px; }
 .bad-field { outline: 2px solid var(--redbtn) !important; }
 .slot1 .ph { aspect-ratio: 4 / 3; }
+.shead { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.shead b { line-height: 22px; }
+.rbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+.rbtns.r3 { grid-template-columns: 1fr 1.3fr 1fr; }
+.rbtns .retake { padding: 0 8px; font-size: 14px; white-space: nowrap; width: 100%; }
+.slot1.opt .ph { aspect-ratio: 16 / 7; }
+.erow .rq { min-width: 112px; text-align: center; }
+.rq { font-size: 12px; font-weight: 600; padding: 3px 8px; margin-top: 1px; border-radius: 999px; background: var(--fill); color: var(--muted); white-space: nowrap; flex-shrink: 0; }
+.rq.on { background: var(--orange-bg); color: var(--orange); }
+.erow { min-height: 52px; gap: 12px; }
+.echk { width: 22px; height: 22px; border-radius: 11px; border: 2px solid var(--chev); flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+.xtag { position: absolute; left: 5px; top: 5px; background: var(--orange); color: #fff; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; }
+.echk.on { background: var(--green); border-color: var(--green); }
 </style>
 </head>
 <body>
@@ -683,11 +696,16 @@ const C = [
 ];
 /* fixture templates and tools are made by admins and stored on the server (shared by all admins) */
 const ANGLES = [
-  { t: 'Front, full fixture', h: 'Step back about 3 m so the whole fixture and floor fit. Phone upright, chest height.', pos: [26, 44], cone: '26,44 13,13 39,13' },
-  { t: 'Left side, 45°', h: 'Stand at the front-left corner, about 2 m away.', pos: [7, 36], cone: '7,36 15,13 39,10' },
-  { t: 'Middle shelf, close', h: 'Fill the frame with the middle shelf and price rail.', pos: [26, 24], cone: '26,24 17,13 35,13' },
-  { t: 'Header sign', h: 'Centre the sign, phone level, avoid reflections.', pos: [26, 32], cone: '26,32 13,13 39,13' }
+  { t: 'Whole fixture, left corner', h: 'Stand at the front-left corner, about 2 m away, so the whole fixture fits.', ha: 'Same corner and height as your before photo.', req: true, pos: [6, 42], cone: '6,42 13,8 46,14' },
+  { t: 'Whole fixture, right corner', h: 'Stand at the front-right corner, about 2 m away, so the whole fixture fits.', ha: 'Same corner and height as your before photo.', req: true, pos: [46, 42], cone: '46,42 39,8 6,14' },
+  { t: 'The issue, close-up', h: 'The problem before you fix it: the broken part, the alarming device.', ha: 'The same spot, now fixed.', req: false, pos: [26, 26], cone: '26,26 18,13 34,13' },
+  { t: 'The issue, another view', h: 'Another angle or a wider shot of the problem.', ha: 'Another angle of the fix.', req: false, pos: [38, 32], cone: '38,32 22,13 37,13' }
 ];
+const REQ = ANGLES.map((a, i) => (a.req ? i : -1)).filter((i) => i >= 0); // photo slots that must be filled
+const OPT = ANGLES.map((a, i) => (a.req ? -1 : i)).filter((i) => i >= 0);
+const reqLeft = (r, ph) => REQ.filter((i) => !(r.photos[ph][i] && r.photos[ph][i].ok)).length;
+const isAlarmJob = (j) => /alarm|alarming/i.test([j.issue, j.solution, j.report && j.report.apple && j.report.apple.alarm, j.report && j.report.apple && j.report.apple.alarmDevices].filter(Boolean).join(' '));
+const alarmVids = (r) => (r.extras || []).map((x, i) => [x, i]).filter(([x]) => x.tag === 'alarm');
 const CHECKS = ['Fixture cleaned, devices wiped', 'Old parts and packaging removed', 'Demo devices on and secured', 'Store contact shown the result'];
 const OWNER_EMAIL = 'mathiaslamsa@hotmail.com';
 
@@ -1924,15 +1942,38 @@ function ensureReport(j) {
    1 before photos → 2 questions + both signatures → 3 after photos (before shown alongside) + photos of each replaced part → submit */
 const STEPS = ['Before photos', 'Questions and sign-off', 'After photos'];
 const replacedParts = (r) => (r.parts || []).filter(([, q]) => q > 0).map(([p, q]) => ({ key: p, name: String(p).replace(/ \(added on site\)$/, ''), q, photos: (r.partPhotos || {})[p] || [] }));
-function shotCards(j, ph) {
+function shotCards(j, ph, idx = REQ) {
   const r = j.report;
-  return `<div class="stack" style="margin-top:14px;gap:12px">${ANGLES.map((a, i) => {
+  return `<div class="stack" style="margin-top:10px;gap:12px">${idx.map((i) => { const a = ANGLES[i];
     const mine = r.photos[ph][i];
     const slot = mine ? `<div class="ph">${pimg(mine.k, (ph === 'before' ? 'Before: ' : 'After: ') + a.t)}<span class="tag">${ph === 'before' ? 'Before' : 'After'}</span>${mine.ok ? `<span class="ok">${I.tick()}</span>` : `<span class="bad">${esc(mine.issue)}</span>`}</div>`
       : `<div class="ph"><div class="take2"><label class="take">${I.cam}Take ${ph} photo<input type="file" accept="image/*" capture="environment" data-shot="${ph}-${i}"></label><label class="lib">${I.imp.replace('M12 3v12', 'M12 15V3').replace('M7 10l5 5 5-5', 'M7 8l5-5 5 5')}From library<input type="file" accept="image/*" data-shot="${ph}-${i}"></label></div></div>`;
-    const top = ph === 'before' ? `<div class="slot1">${slot}</div>` : `<div class="pair">${r.photos.before[i] ? `<div class="ph">${pimg(r.photos.before[i].k, 'Before: ' + a.t)}<span class="tag">Your before</span></div>` : `<div class="ph" style="display:flex;align-items:center;justify-content:center"><span class="muted" style="font-size:13px;padding:8px;text-align:center">No before photo</span></div>`}${slot}</div>`;
-    return `<div class="shot">${top}<div style="display:flex;gap:12px;align-items:flex-start"><svg class="where" viewBox="0 0 52 52" role="img" aria-label="Where to stand"><rect x="13" y="6" width="26" height="6" rx="1.5" fill="var(--fg)"/><polygon points="${a.cone}" fill="var(--blue)" fill-opacity="0.2"/><circle cx="${a.pos[0]}" cy="${a.pos[1]}" r="4" fill="var(--blue)"/></svg><div style="flex:1;display:flex;flex-direction:column;gap:3px"><b>${i + 1} · ${a.t}</b><span class="muted" style="font-size:15px;line-height:20px">${ph === 'after' ? 'Match your before photo: same spot, same angle.' : a.h}</span>${mine ? `<span style="display:flex;gap:8px;margin-top:6px"><label class="retake">Retake<input type="file" accept="image/*" capture="environment" data-shot="${ph}-${i}"></label><label class="retake">From library<input type="file" accept="image/*" data-shot="${ph}-${i}"></label></span>` : ''}</div></div></div>`;
+    const top = ph === 'before' ? `<div class="slot1${a.req ? '' : ' opt'}">${slot}</div>` : `<div class="pair">${r.photos.before[i] ? `<div class="ph">${pimg(r.photos.before[i].k, 'Before: ' + a.t)}<span class="tag">Your before</span></div>` : `<div class="ph" style="display:flex;align-items:center;justify-content:center"><span class="muted" style="font-size:13px;padding:8px;text-align:center">No before photo</span></div>`}${slot}</div>`;
+    return `<div class="shot">${top}<div style="display:flex;gap:12px;align-items:flex-start"><svg class="where" viewBox="0 0 52 52" role="img" aria-label="Where to stand"><rect x="13" y="6" width="26" height="6" rx="1.5" fill="var(--fg)"/><polygon points="${a.cone}" fill="var(--blue)" fill-opacity="0.2"/><circle cx="${a.pos[0]}" cy="${a.pos[1]}" r="4" fill="var(--blue)"/></svg><div style="flex:1;display:flex;flex-direction:column;gap:3px"><span class="shead"><b>${a.t}</b><span class="rq ${a.req ? 'on' : ''}">${a.req ? 'Required' : 'Optional'}</span></span><span class="muted" style="font-size:15px;line-height:20px">${ph === 'after' ? a.ha : a.h}</span>${mine ? `<span class="rbtns${a.req ? '' : ' r3'}"><label class="retake">Retake<input type="file" accept="image/*" capture="environment" data-shot="${ph}-${i}"></label><label class="retake">From library<input type="file" accept="image/*" data-shot="${ph}-${i}"></label>${a.req ? '' : `<button type="button" class="retake" data-a="shotDel" data-v="${ph}-${i}">Remove</button>`}</span>` : ''}</div></div></div>`;
   }).join('')}</div>`;
+}
+function expectList(j, ph) {
+  const r = j.report; const row = (done, req, t, sub, n) => `<div class="row erow"><span class="echk ${done ? 'on' : ''}">${done ? I.tick('#FFFFFF', 12) : ''}</span><span class="grow"><span>${t}</span>${sub ? `<span class="sub">${sub}</span>` : ''}</span><span class="rq ${req ? 'on' : ''}">${n != null ? n : ''}${req ? 'Required' : 'Suggested'}</span></div>`;
+  const nOpt = OPT.filter((i) => r.photos[ph][i]).length; const nReq = REQ.length - reqLeft(r, ph);
+  let h = `<h2 class="sec">What to add</h2><div class="group">`;
+  if (ph === 'before') {
+    h += row(nReq === REQ.length, true, '2 photos of the whole fixture', 'From the front corners', nReq + '/2 · ');
+    h += row(nOpt > 0, false, '1–2 photos of the issue', 'Before you fix it', nOpt ? nOpt + ' · ' : null);
+  } else {
+    const rp = replacedParts(r); const av = alarmVids(r).length; const alarm = isAlarmJob(j);
+    h += row(nReq === REQ.length, true, '2 after photos of the whole fixture', 'Same corners as before', nReq + '/2 · ');
+    h += row(nOpt > 0, false, '1–2 photos of the fix', 'The issue, now solved', nOpt ? nOpt + ' · ' : null);
+    if (rp.length) { const d = rp.filter((x) => x.photos.length).length; h += row(d === rp.length, true, 'A photo of each part you replaced', rp.length + (rp.length === 1 ? ' part' : ' parts'), d + '/' + rp.length + ' · '); }
+    h += row(av > 0, false, 'Alarm test video', alarm ? 'Show that no alarm goes off' : 'Only for alarm tickets', av ? av + ' · ' : null);
+  }
+  return h + `</div>`;
+}
+function alarmCard(j) {
+  const r = j.report; const vs = alarmVids(r); const up = xupFor(j).filter(([, x]) => x.tag === 'alarm'); const alarm = isAlarmJob(j);
+  const tiles = vs.map(([x, i]) => `<div class="xtile"><button type="button" class="xopen" data-a="sheet" data-v="extra:${j.id}|${i}" aria-label="Open alarm test video">${x.poster ? pimg(x.poster, '') : '<span class="xnone"></span>'}<span class="xplay">${I.play}</span>${x.dur ? `<span class="vlen">${fmtLen(x.dur)}</span>` : ''}</button><button type="button" class="xdel" data-a="extraDel" data-v="${i}" aria-label="Remove">✕</button></div>`).join('')
+    + up.map(([k, x]) => `<div class="xtile"><div class="xopen">${x.thumb ? `<img src="${x.thumb}" alt="">` : '<span class="xnone"></span>'}<span class="xprog"><span id="xp-${esc(k.split('/').pop().replace(/\W/g, ''))}" style="width:${Math.round(x.p * 100)}%"></span></span></div></div>`).join('');
+  return `<h2 class="sec">Alarm test video <span class="muted" style="text-transform:none;letter-spacing:0">${alarm ? 'suggested' : 'only for alarm tickets'}</span></h2><div class="card pcard"><div class="pchead"><span class="pfi">${I.play.replace('rgba(0,0,0,0.55)', 'var(--blue)')}</span><span class="grow"><b>Show that no alarm goes off</b><span class="sub">10–20 seconds: lift and handle the devices so we can hear it stays quiet.</span></span></div>
+    <div class="xgrid">${tiles}${vs.length || up.length ? '' : `<label class="xtile xadd">${I.cam}<span>Record<br>video</span><input type="file" accept="video/*" capture="environment" data-extra="alarm" class="vh"></label><label class="xtile xadd">${I.imp.replace('M12 3v12', 'M12 15V3').replace('M7 10l5 5 5-5', 'M7 8l5-5 5 5')}<span>From<br>library</span><input type="file" accept="video/*" data-extra="alarm" class="vh"></label>`}</div></div>`;
 }
 function reportFlow(j) {
   const r = ensureReport(j);
@@ -1945,13 +1986,15 @@ function reportFlow(j) {
   const title = (sub) => `<div style="padding-top:12px"><span class="muted" style="font-size:13px;font-weight:600">Step ${st} of 3${st < 3 ? ' · next: ' + STEPS[st].toLowerCase() : ''}</span><h1 style="font-size:28px;line-height:34px">${STEPS[st - 1]}</h1>${sub ? `<p class="muted" style="margin:6px 0 0;font-size:15px;line-height:21px">${sub}</p>` : ''}</div>`;
   const okN = (k) => r.photos[k].filter((p) => p && p.ok).length;
   if (st === 1) {
-    h += title('Take these four before you start any work. Each photo is checked for light and sharpness.');
+    h += title('Before you touch anything: two photos of the whole fixture, and the issue if you can. Take them now or add them from your library.');
     if (j.videos.some(videoBy)) h += `<div style="margin-top:14px">${vidButton(j)}</div>`;
     if (j.issue || j.solution) h += `<div class="card" style="margin-top:14px;gap:4px"><span class="cap">Issue</span><span style="font-size:15px;line-height:21px">${esc(j.issue || '\u2013')}</span><span class="cap" style="margin-top:6px">Solution</span><span style="font-size:15px;line-height:21px;color:var(--fg2)">${esc(j.solution || '\u2013')}</span></div>`;
     if (j.tools.length) h += `<h2 class="sec">Bring with you · ${j.tools.length}</h2><div class="group">${j.tools.map((t) => `<div class="row" style="font-size:15px">${I.tick('var(--green)', 16)}<span class="grow">${esc(t)}</span></div>`).join('')}</div>`;
-    h += `<h2 class="sec">Before photos · ${okN('before')}/4</h2>` + shotCards(j, 'before');
+    h += expectList(j, 'before');
+    h += `<h2 class="sec">Whole fixture · ${REQ.length - reqLeft(r, 'before')}/${REQ.length}</h2>` + shotCards(j, 'before', REQ);
+    h += `<h2 class="sec">The issue <span class="muted" style="text-transform:none;letter-spacing:0">optional</span></h2>` + shotCards(j, 'before', OPT);
     h += extrasBlock(j, true);
-    const left2 = 4 - okN('before');
+    const left2 = reqLeft(r, 'before');
     h += `<div style="margin-top:20px"><button type="button" class="btn" data-a="stepNext" ${left2 ? 'disabled' : ''}>${left2 ? left2 + (left2 === 1 ? ' before photo left' : ' before photos left') : 'Continue to questions'}</button></div>`;
   } else if (st === 2) {
     const A = r.apple;
@@ -1969,7 +2012,7 @@ function reportFlow(j) {
       `<div class="group" style="margin-top:8px">${[['access', 'Access'], ['alarm', 'Alarm'], ['other', 'Other']].map(([k, l]) => `<label class="row"><span class="lbl" style="min-width:64px">${l}</span><input class="inl" data-abind2="${k}" value="${esc(A[k] || '')}" placeholder="${l} issues, if any" autocomplete="off" autocapitalize="sentences"></label>`).join('')}</div>`);
     h += ynQ(r, 'electrical', 'Were there any electrical or lighting issues when you left the store?', '', 'yes', 'electricalWhy', 'Describe the issue');
     h += ynQ(r, 'disposed', 'Were parts and packaging disposed of as per guidelines, and disposal photos taken?', '', 'no', 'disposedWhy', 'Explain why not',
-      A.disposed === true ? `<div class="xgrid" style="margin-top:8px">${(r.disposal || []).map((x, i) => `<div class="xtile"><button type="button" class="xopen" data-a="sheet" data-v="disp:${j.id}|${i}">${pimg(x.k, 'Disposal photo ' + (i + 1))}</button><button type="button" class="xdel" data-a="dispDel" data-v="${i}" aria-label="Remove">✕</button></div>`).join('')}<label class="xtile xadd">${I.cam}<span>Disposal<br>photo</span><input type="file" accept="image/*" capture="environment" multiple data-disp="1" class="vh"></label></div>${(r.disposal || []).length ? '' : '<p class="foot" style="margin:6px 4px 0;color:var(--orange)">Take at least one disposal photo.</p>'}` : '');
+      A.disposed === true ? `<div class="xgrid" style="margin-top:8px">${(r.disposal || []).map((x, i) => `<div class="xtile"><button type="button" class="xopen" data-a="sheet" data-v="disp:${j.id}|${i}">${pimg(x.k, 'Disposal photo ' + (i + 1))}</button><button type="button" class="xdel" data-a="dispDel" data-v="${i}" aria-label="Remove">✕</button></div>`).join('')}<label class="xtile xadd">${I.cam}<span>Disposal<br>photo</span><input type="file" accept="image/*" multiple data-disp="1" class="vh"></label></div>${(r.disposal || []).length ? '' : '<p class="foot" style="margin:6px 4px 0;color:var(--orange)">Take at least one disposal photo.</p>'}` : '');
     h += `<h2 class="sec">Security: devices with alarm issues</h2><input class="box" data-abind2="alarmDevices" value="${esc(A.alarmDevices || '')}" placeholder="Which devices were alarming? Leave empty if none" autocomplete="off" autocapitalize="sentences">`;
     h += ynQ(r, 'checkedOut', 'Have you checked out?', 'Check out with the store before you leave.');
     h += `<h2 class="sec">Notes for Apple</h2><textarea id="rcomments" class="box" data-rbind="comments" placeholder="Anything Apple should know (optional)">${esc(r.comments)}</textarea>`;
@@ -1983,13 +2026,16 @@ function reportFlow(j) {
     const miss = reportMissing(j, 'answers');
     h += `${miss.length ? `<p class="foot" id="rmiss" style="color:var(--orange);margin-top:18px">Still needed: ${miss.map(esc).join(' · ')}</p>` : '<p class="foot" id="rmiss"></p>'}<div style="margin-top:8px"><button type="button" class="btn" data-a="stepNext" id="s2next" ${miss.length ? 'disabled' : ''}>${miss.length ? 'Answer all questions and sign' : 'Continue to after photos'}</button></div>`;
   } else {
-    h += title('Retake each angle now the work is done. Your before photo sits next to it, so every pair lines up.');
-    h += `<h2 class="sec">After photos · ${okN('after')}/4</h2>` + shotCards(j, 'after');
+    h += title('Now the work is done: the same two corners, the fix, and the parts you replaced. Your before photo sits next to each one.');
+    h += expectList(j, 'after');
+    h += `<h2 class="sec">Whole fixture · ${REQ.length - reqLeft(r, 'after')}/${REQ.length}</h2>` + shotCards(j, 'after', REQ);
+    h += `<h2 class="sec">The fix <span class="muted" style="text-transform:none;letter-spacing:0">optional</span></h2>` + shotCards(j, 'after', OPT);
     const rp = replacedParts(r);
     h += `<h2 class="sec">Photos of the parts you replaced${rp.length ? ' · ' + rp.filter((x) => x.photos.length).length + '/' + rp.length : ''}</h2>`;
     h += rp.length ? `<div class="stack" style="gap:10px">${rp.map((x) => `<div class="card pcard${x.photos.length ? '' : ' need'}"><div class="pchead"><span class="pfi">${I.pfPart}</span><span class="grow"><b>${esc(x.name)}</b><span class="sub">${x.q} replaced · ${x.photos.length ? x.photos.length + (x.photos.length === 1 ? ' photo' : ' photos') : 'take at least one photo of the new part in place'}</span></span>${x.photos.length ? I.tick('var(--green)', 20) : ''}</div>
-        <div class="xgrid">${x.photos.map((ph, i) => `<div class="xtile"><button type="button" class="xopen" data-a="sheet" data-v="pph:${j.id}|${r.parts.findIndex(([p]) => p === x.key)}|${i}">${pimg(ph.k, x.name + ' photo ' + (i + 1))}</button><button type="button" class="xdel" data-a="pphDel" data-v="${r.parts.findIndex(([p]) => p === x.key)}|${i}" aria-label="Remove">✕</button></div>`).join('')}<label class="xtile xadd">${I.cam}<span>Photo of<br>${esc(x.name.length > 18 ? x.name.slice(0, 17) + '…' : x.name)}</span><input type="file" accept="image/*" capture="environment" multiple data-pphoto="${r.parts.findIndex(([p]) => p === x.key)}" class="vh"></label></div></div>`).join('')}</div><p class="foot">Taken from the parts you ticked in the questions. Change them there if something is missing.</p>`
+        <div class="xgrid">${x.photos.map((ph, i) => `<div class="xtile"><button type="button" class="xopen" data-a="sheet" data-v="pph:${j.id}|${r.parts.findIndex(([p]) => p === x.key)}|${i}">${pimg(ph.k, x.name + ' photo ' + (i + 1))}</button><button type="button" class="xdel" data-a="pphDel" data-v="${r.parts.findIndex(([p]) => p === x.key)}|${i}" aria-label="Remove">✕</button></div>`).join('')}<label class="xtile xadd">${I.cam}<span>Photo of<br>${esc(x.name.length > 18 ? x.name.slice(0, 17) + '…' : x.name)}</span><input type="file" accept="image/*" multiple data-pphoto="${r.parts.findIndex(([p]) => p === x.key)}" class="vh"></label></div></div>`).join('')}</div><p class="foot">Taken from the parts you ticked in the questions. Change them there if something is missing.</p>`
       : `<div class="row" style="border-radius:12px;border:none"><span class="grow"><span>No parts marked as replaced</span><span class="sub">If you replaced something, tick it in the questions first.</span></span><button type="button" class="link" style="font-size:15px;padding:4px" data-a="stepBack">Questions</button></div>`;
+    h += alarmCard(j);
     h += extrasBlock(j, true);
     const miss = reportMissing(j);
     h += `${miss.length ? `<p class="foot" id="rmiss" style="color:var(--orange);margin-top:18px">Still needed: ${miss.map(esc).join(' · ')}</p>` : '<p class="foot" id="rmiss"></p>'}<div style="margin-top:8px"><button type="button" class="btn" data-a="submitReport" ${miss.length ? 'disabled' : ''}>${miss.length ? 'Finish the photos to submit' : j.reopenedAt ? 'Submit again' : 'Finalize and submit'}</button></div>`;
@@ -2017,7 +2063,7 @@ function approvalDetail(j) {
   const chk = (ok, t, s) => `<div class="row"><span class="ico" style="width:30px;height:30px;background:${ok ? 'var(--green-bg)' : 'var(--red-bg)'}">${ok ? I.tick('var(--green)', 14) : I.flagP('var(--redbtn)')}</span><span class="grow"><span style="font-size:15px;font-weight:600">${t}</span><span class="sub">${s}</span></span></div>`;
   h += `<h2 class="sec">Statement of completion</h2><div class="group">${appleRows(j).map(([b, q, a, sub]) => `<div class="row" style="align-items:flex-start;padding-top:10px;padding-bottom:10px"><span class="grow"><span style="font-size:14px;line-height:19px;font-weight:600">${esc(b + q)}</span>${sub ? sub.map(([l, v]) => `<span class="sub" style="color:var(--fg)"><b>${esc(l)}</b> ${esc(v || '')}</span>`).join('') : `<span class="sub" style="color:var(--fg);white-space:pre-line">${esc(a || '\u2013')}</span>`}</span></div>`).join('')}${chk(photosOk, '8 photos passed the check', 'Bright and sharp enough')}${r.problem ? chk(false, 'Problem reported', esc(r.problem.type) + '. ' + esc(r.problem.text)) : ''}</div>
     ${(r.disposal || []).length ? `<h2 class="sec">Disposal photos \u00b7 ${r.disposal.length}</h2><div class="xgrid">${r.disposal.map((x, i) => `<div class="xtile"><button type="button" class="xopen" data-a="sheet" data-v="disp:${j.id}|${i}">${pimg(x.k, 'Disposal photo ' + (i + 1))}</button></div>`).join('')}</div>` : ''}`;
-  h += `<h2 class="sec">Before and after</h2><div class="stack">${ANGLES.map((a, i) => `<div class="shot" style="padding:10px;gap:8px"><b style="font-size:13px">${i + 1} · ${a.t}</b><div class="pair"><div class="ph">${r.photos.before[i] ? pimg(r.photos.before[i].k, 'Before') : ''}<span class="tag">Before</span></div><div class="ph">${r.photos.after[i] ? pimg(r.photos.after[i].k, 'After') : ''}<span class="tag">After</span></div></div></div>`).join('')}</div>`;
+  h += `<h2 class="sec">Before and after</h2><div class="stack">${ANGLES.map((a, i) => (!a.req && !r.photos.before[i] && !r.photos.after[i]) ? '' : `<div class="shot" style="padding:10px;gap:8px"><b style="font-size:13px">${a.t}</b><div class="pair"><div class="ph">${r.photos.before[i] ? pimg(r.photos.before[i].k, 'Before') : ''}<span class="tag">Before</span></div><div class="ph">${r.photos.after[i] ? pimg(r.photos.after[i].k, 'After') : ''}<span class="tag">After</span></div></div></div>`).join('')}</div>`;
   const rpx = replacedParts(r).filter((x) => x.photos.length);
   if (rpx.length) h += `<h2 class="sec">Replaced parts \u00b7 photos</h2><div class="stack" style="gap:10px">${rpx.map((x) => `<div class="card" style="gap:8px;padding:12px"><b style="font-size:15px">${esc(x.name)} <span class="muted" style="font-weight:400">× ${x.q}</span></b><div class="xgrid">${x.photos.map((p, i) => `<div class="xtile"><button type="button" class="xopen" data-a="sheet" data-v="pph:${j.id}|${r.parts.findIndex(([k]) => k === x.key)}|${i}">${pimg(p.k, x.name)}</button></div>`).join('')}</div></div>`).join('')}</div>`;
   if ((r.extras || []).length) h += extrasBlock(j, false);
@@ -2752,7 +2798,7 @@ function ynQ(r, k, q, hint, explainOn, whyKey, whyPh, extra) {
 }
 function reportMissing(j, scope) {
   const r = j.report; const A = r.apple || {}; const m = [];
-  const nb = 4 - r.photos.before.filter((p) => p && p.ok).length; const beforeMiss = nb ? [nb + ' before photo' + (nb === 1 ? '' : 's') + ' (step 1)'] : [];
+  const nb = reqLeft(r, 'before'); const beforeMiss = nb ? [nb + ' before photo' + (nb === 1 ? '' : 's') + ' of the whole fixture (step 1)'] : [];
   const need = (k, l) => { if (A[k] !== true && A[k] !== false) m.push(l); };
   need('checkedIn', 'checked in');
   if (!(r.contact || '').trim()) m.push('store manager name');
@@ -2765,7 +2811,7 @@ function reportMissing(j, scope) {
   if (scope === 'answers') return m;
   // full check (submit): step 2 collapses to one line, then the photos of step 3
   const out = beforeMiss.concat(m.length ? ['answers and signatures (step 2)'] : []);
-  const missA = 4 - r.photos.after.filter((p) => p && p.ok).length; if (missA) out.push(missA + ' after photo' + (missA === 1 ? '' : 's'));
+  const missA = reqLeft(r, 'after'); if (missA) out.push(missA + ' after photo' + (missA === 1 ? '' : 's') + ' of the whole fixture');
   replacedParts(r).filter((x) => !x.photos.length).forEach((x) => out.push('a photo of ' + x.name));
   return out;
 }
@@ -2953,7 +2999,7 @@ function pageNumbers(doc, font, T) { const n = doc.getNumberOfPages(); for (let 
 async function photoPages(doc, j, P, startY) {
   const { X0, X1, T, font } = P; const r = j.report;
   const groups = [];
-  ANGLES.forEach((a, i) => groups.push({ label: (i + 1) + ' · ' + a.t, keys: [r.photos.before[i] && r.photos.before[i].k, r.photos.after[i] && r.photos.after[i].k], tags: ['Before', 'After'] }));
+  ANGLES.forEach((a, i) => (!a.req && !r.photos.before[i] && !r.photos.after[i]) || groups.push({ label: a.t, keys: [r.photos.before[i] && r.photos.before[i].k, r.photos.after[i] && r.photos.after[i].k], tags: ['Before', 'After'] }));
   const disp = (r.disposal || []).map((x) => x.k), extra = (r.extras || []).filter((x) => x.kind === 'image').map((x) => x.k);
   for (let i = 0; i < disp.length; i += 2) groups.push({ label: i === 0 ? 'Disposal photos' : '', keys: disp.slice(i, i + 2), tags: [] });
   for (let i = 0; i < extra.length; i += 2) groups.push({ label: i === 0 ? 'Extra photos' : '', keys: extra.slice(i, i + 2), tags: [] });
@@ -2986,15 +3032,16 @@ const XUP = new Map(); // uploads in progress: key -> { jid, p, poster }
 const xupFor = (j) => Array.from(XUP.entries()).filter(([, x]) => x.jid === j.id);
 const countExtras = (xs) => { const nv = xs.filter((x) => x.kind === 'video').length, np = xs.length - nv; return [np ? np + (np === 1 ? ' extra photo' : ' extra photos') : '', nv ? nv + (nv === 1 ? ' video' : ' videos') : ''].filter(Boolean).join(' and '); };
 function extrasBlock(j, edit) {
-  const r = j.report; const xs = r.extras || []; const up = edit ? xupFor(j) : [];
-  const tile = (x, i) => `<div class="xtile"><button type="button" class="xopen" data-a="sheet" data-v="extra:${j.id}|${i}" aria-label="Open ${x.kind === 'video' ? 'video' : 'photo'} ${i + 1}">${x.kind === 'video' ? (x.poster ? pimg(x.poster, '') : '<span class="xnone"></span>') + `<span class="xplay">${I.play}</span>${x.dur ? `<span class="vlen">${fmtLen(x.dur)}</span>` : ''}` : pimg(x.k, 'Extra photo ' + (i + 1))}</button>${edit ? `<button type="button" class="xdel" data-a="extraDel" data-v="${i}" aria-label="Remove">\u2715</button>` : ''}</div>`;
+  const r = j.report; const xs = r.extras || []; const up = edit ? xupFor(j).filter(([, x]) => x.tag !== 'alarm') : [];
+  const shown = xs.map((x, i) => [x, i]).filter(([x]) => !(edit && x.tag === 'alarm')); // the installer adds alarm videos in their own card
+  const tile = (x, i) => `<div class="xtile"><button type="button" class="xopen" data-a="sheet" data-v="extra:${j.id}|${i}" aria-label="Open ${x.kind === 'video' ? 'video' : 'photo'} ${i + 1}">${x.kind === 'video' ? (x.poster ? pimg(x.poster, '') : '<span class="xnone"></span>') + `<span class="xplay">${I.play}</span>${x.dur ? `<span class="vlen">${fmtLen(x.dur)}</span>` : ''}` : pimg(x.k, 'Extra photo ' + (i + 1))}${x.tag === 'alarm' ? '<span class="xtag">Alarm test</span>' : ''}</button>${edit ? `<button type="button" class="xdel" data-a="extraDel" data-v="${i}" aria-label="Remove">\u2715</button>` : ''}</div>`;
   const pend = ([k, x]) => `<div class="xtile"><div class="xopen">${x.thumb ? `<img src="${x.thumb}" alt="">` : '<span class="xnone"></span>'}<span class="xprog"><span id="xp-${esc(k.split('/').pop().replace(/\W/g, ''))}" style="width:${Math.round(x.p * 100)}%"></span></span></div></div>`;
-  let h = `<h2 class="sec">Extra photos and videos${xs.length ? ' \u00b7 ' + xs.length : ''}${edit ? ' <span class="muted" style="text-transform:none;letter-spacing:0">optional</span>' : ''}</h2>`;
+  let h = `<h2 class="sec">Extra photos and videos${shown.length ? ' \u00b7 ' + shown.length : ''}${edit ? ' <span class="muted" style="text-transform:none;letter-spacing:0">optional</span>' : ''}</h2>`;
   if (edit) h += `<p class="foot" style="margin:0 4px 8px">Add anything else worth showing: details, damage, the finished result. Pick several at once. Videos up to 50 MB.</p>`;
-  h += `<div class="xgrid">${xs.map(tile).join('')}${up.map(pend).join('')}${edit ? `<label class="xtile xadd">${I.cam}<span>Add photos<br>or videos</span><input type="file" accept="image/*,video/*" multiple data-extra="1" class="vh"></label>` : ''}</div>`;
+  h += `<div class="xgrid">${shown.map(([x, i]) => tile(x, i)).join('')}${up.map(pend).join('')}${edit ? `<label class="xtile xadd">${I.cam}<span>Add photos<br>or videos</span><input type="file" accept="image/*,video/*" multiple data-extra="1" class="vh"></label>` : ''}</div>`;
   return h;
 }
-async function addExtras(j, files) {
+async function addExtras(j, files, tag) {
   const r = j.report; r.extras = r.extras || [];
   const big = files.filter((f) => /^video\//.test(f.type) && f.size > VIDEO_MAX); if (big.length) toast(big.length === 1 ? 'That video is ' + fmtSize(big[0].size) + '. Keep videos under 50 MB, about a minute.' : big.length + ' videos are over 50 MB and were left out.');
   for (const f of files) {
@@ -3006,14 +3053,14 @@ async function addExtras(j, files) {
     if (f.size > VIDEO_MAX) continue;
     const ext = (f.name.split('.').pop() || 'mp4').toLowerCase().replace(/[^a-z0-9]/g, '') || 'mp4';
     const k = j.id + '/extra-' + ts + '.' + ext; const pk = j.id + '/extra-' + ts + '-poster.jpg';
-    const x = { jid: j.id, p: 0, thumb: '' }; XUP.set(k, x); render();
+    const x = { jid: j.id, p: 0, thumb: '', tag }; XUP.set(k, x); render();
     const meta = videoMeta(f).then((m) => { if (m.poster) { x.thumb = URL.createObjectURL(m.poster); render(); } return m; }).catch(() => ({}));
     const pr = (async () => {
       const bar = () => document.getElementById('xp-' + k.split('/').pop().replace(/\W/g, ''));
       await uploadWithProgress('photos', k, f, f.type || (ext === 'mov' ? 'video/quicktime' : 'video/mp4'), (p) => { x.p = p; const b = bar(); if (b) b.style.width = Math.round(p * 100) + '%'; });
       const m = await meta; let poster = null;
       if (m.poster) { const res = await sb.storage.from('photos').upload(pk, m.poster, { upsert: true, contentType: 'image/jpeg' }); if (!res.error) poster = pk; }
-      r.extras.push({ k, kind: 'video', poster, dur: m.duration ? Math.round(m.duration * 10) / 10 : null, size: f.size });
+      r.extras.push(Object.assign({ k, kind: 'video', poster, dur: m.duration ? Math.round(m.duration * 10) / 10 : null, size: f.size }, tag ? { tag } : {}));
     })();
     PEND.set(k, pr);
     pr.then(() => { toast('Video added to the report'); }, () => { toast('The video didn\u2019t upload. Check your connection and try again.'); })
@@ -3193,6 +3240,7 @@ const A = {
   manageGo(v) { S.manage = v; A.tab('team'); },
   editVideo(v) { const x = videoBy(v); U.sheet = null; renderSheet(); edClose(); ED = { id: v, v: x, E: normEdit(x.edit, x.duration), dur: x.duration || 0, t: 0, sel: 0, tab: 'cut', hist: [], thumbs: [], blob: null, P: null, saved: JSON.stringify(normEdit(x.edit, x.duration)) }; S.view = { kind: 'veditor', id: v }; render(false); },
   edTab(v) { ED.tab = v; edPanel(); },
+  shotDel(v) { const j = job(S.view.id); const r = j && j.report; if (!r || !r.draft) return; const [ph, i] = v.split('-'); const x = r.photos[ph] && r.photos[ph][+i]; if (!x || ANGLES[+i].req) return; r.photos[ph][+i] = null; if (x.k) phDel(x.k); queueReport(j); render(true); },
   extraDel(v) { const j = job(S.view.id); const r = j && j.report; if (!r || !r.draft) return; const x = r.extras[+v]; if (!x) return; r.extras.splice(+v, 1); phDel(x.k); if (x.poster) phDel(x.poster); queueReport(j); U.sheet = null; renderSheet(); render(); toast(x.kind === 'video' ? 'Video removed' : 'Photo removed'); },
   editPic(v) { const x = videoBy(v); U.sheet = null; renderSheet(); peClose(); const e = x.edit && x.edit.orig ? x.edit : null; PE = { id: v, v: x, rot: e ? e.rot || 0 : 0, crop: e && e.crop ? Object.assign({}, e.crop) : { x: 0, y: 0, w: 1, h: 1 }, aspect: e && e.aspect != null ? e.aspect : 0, img: null, hist: [] }; PE.saved = JSON.stringify([PE.rot, PE.crop]); S.view = { kind: 'peditor', id: v }; render(false); },
   peAspect(v) { pePush(); PE.aspect = Number(v); peFit(); peBox(); pePanel(); },
@@ -3604,7 +3652,7 @@ const A = {
     S.view = { kind: 'report', id: v }; S.step = jj.status === 'changes' ? 2 : 1; S.phase = 'before'; S.focus = v; render(false);
   },
   closeView() { const was = S.view; S.view = null; U.confirm = null; if (was && was.kind === 'report') queueReport(job(was.id), true).catch(() => {}); render(false); quietRefresh(); },
-  stepNext() { const j = job(S.view.id), r = j.report; if ((r.extra || '').trim()) A.partAdd(true); if (S.step === 1 && r.photos.before.some((p) => !(p && p.ok))) return; if (S.step === 2 && reportMissing(j, 'answers').length) { updateMissing(j); return; } S.step = Math.min(3, S.step + 1); render(false); window.scrollTo(0, 0); },
+  stepNext() { const j = job(S.view.id), r = j.report; if ((r.extra || '').trim()) A.partAdd(true); if (S.step === 1 && reqLeft(r, 'before')) return; if (S.step === 2 && reportMissing(j, 'answers').length) { updateMissing(j); return; } S.step = Math.min(3, S.step + 1); render(false); window.scrollTo(0, 0); },
   stepBack() { S.step = Math.max(1, S.step - 1); render(false); window.scrollTo(0, 0); },
   pphDel(v) { const j = job(S.view.id); const r = j.report; const [pi, i] = String(v).split('|').map(Number); const key = (r.parts[pi] || [])[0]; const arr = (r.partPhotos || {})[key]; if (!arr || !arr[i]) return; phDel(arr[i].k); arr.splice(i, 1); queueReport(j); U.sheet = null; renderSheet(); render(); },
   rset(v, el) { const r = job(S.view.id).report; r[el.dataset.k] = el.dataset.k === 'probOpen' ? !!v : v; render(); },
@@ -3746,7 +3794,7 @@ document.addEventListener('change', (e) => {
     files.forEach((f) => processPhoto(f).then((p) => { const k = j.id + '/part-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5) + '.jpg'; phPut(k, p.data); r.partPhotos[key].push({ k }); queueReport(j); render(); if (S.step === 3) updateMissing(j); }).catch(() => toast('Couldn’t read that photo. Try again.')));
     return;
   }
-  if (el.dataset.extra) { const files = Array.from(el.files || []); el.value = ''; if (files.length && S.view) addExtras(job(S.view.id), files); return; }
+  if (el.dataset.extra) { const files = Array.from(el.files || []); el.value = ''; if (files.length && S.view) addExtras(job(S.view.id), files, el.dataset.extra === 'alarm' ? 'alarm' : undefined); return; }
   if (el.dataset.shot) {
     const f = el.files && el.files[0]; if (!f) return;
     const [ph, i] = el.dataset.shot.split('-');
@@ -3758,7 +3806,7 @@ document.addEventListener('change', (e) => {
       if (old) phDel(old.k);
       r.photos[ph][+i] = { k, ok: p.ok, issue: p.issue };
       r.shots = (r.shots || 0) + 1;
-      if (ph === 'before' && r.photos.before.every((x) => x && x.ok) && r.photos.after.every((x) => !x)) toast('Before photos done. Continue to the questions.');
+      if (ph === 'before' && ANGLES[+i].req && !reqLeft(r, 'before') && r.photos.after.every((x) => !x)) toast('Fixture photos done. Add the issue if you can, then continue.');
       else toast(p.ok ? 'Photo looks good' : p.issue.split(' ·')[0] + ': take it again');
       render();
     }).catch(() => toast('Couldn\u2019t read that photo. Try again.'));
