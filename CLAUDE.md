@@ -58,7 +58,7 @@
 
 ## Photo slots (Mathias, 2 Dec 2026)
 - `ANGLES` has 4 slots (indexes kept, so saved reports and exports still work): 0 whole fixture left corner and 1 right corner (`req: true`, the only mandatory before/after photos), 2 the issue close-up and 3 the issue another view (optional; after = the fix). `REQ`/`OPT`, `reqLeft(r, ph)` drive Continue, Submit and `reportMissing`. Optional slots have Remove (`shotDel`); empty optional slots are skipped in the admin view and picture export.
-- Steps 1 and 3 start with a "What to add" list (`expectList`) with Required/Suggested tags and live counts. Step 3 has `alarmCard`: alarm test video (Record or From library, stored in `report.extras` with `tag: 'alarm'`, kept out of the general extras block, labelled "Alarm test" for admins), "suggested" when `isAlarmJob(j)` finds "alarm" in issue/solution/answers.
+- Each slot shows a Required/Optional tag (the "What to add" checklist was removed, Mathias 2 Dec 2026). Step 3 has `alarmCard`: alarm test video (Record or From library, stored in `report.extras` with `tag: 'alarm'`, kept out of the general extras block, labelled "Alarm test" for admins), "suggested" when `isAlarmJob(j)` finds "alarm" in issue/solution/answers.
 - Every photo can be taken or picked from the library: slots have both buttons; part and disposal photo inputs have no `capture`, so phones offer camera or library.
 
 ## Welcome video for every user (Mathias, 26 Nov 2026; migrations `welcome_intro`, `welcome_intro_reset`)

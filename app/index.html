@@ -669,13 +669,9 @@ body.desk .mhead > div:first-child { padding-top: 6px; }
 .rbtns.r3 { grid-template-columns: 1fr 1.3fr 1fr; }
 .rbtns .retake { padding: 0 8px; font-size: 14px; white-space: nowrap; width: 100%; }
 .slot1.opt .ph { aspect-ratio: 16 / 7; }
-.erow .rq { min-width: 112px; text-align: center; }
 .rq { font-size: 12px; font-weight: 600; padding: 3px 8px; margin-top: 1px; border-radius: 999px; background: var(--fill); color: var(--muted); white-space: nowrap; flex-shrink: 0; }
 .rq.on { background: var(--orange-bg); color: var(--orange); }
-.erow { min-height: 52px; gap: 12px; }
-.echk { width: 22px; height: 22px; border-radius: 11px; border: 2px solid var(--chev); flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
 .xtag { position: absolute; left: 5px; top: 5px; background: var(--orange); color: #fff; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; }
-.echk.on { background: var(--green); border-color: var(--green); }
 </style>
 </head>
 <body>
@@ -1952,22 +1948,6 @@ function shotCards(j, ph, idx = REQ) {
     return `<div class="shot">${top}<div style="display:flex;gap:12px;align-items:flex-start"><svg class="where" viewBox="0 0 52 52" role="img" aria-label="Where to stand"><rect x="13" y="6" width="26" height="6" rx="1.5" fill="var(--fg)"/><polygon points="${a.cone}" fill="var(--blue)" fill-opacity="0.2"/><circle cx="${a.pos[0]}" cy="${a.pos[1]}" r="4" fill="var(--blue)"/></svg><div style="flex:1;display:flex;flex-direction:column;gap:3px"><span class="shead"><b>${a.t}</b><span class="rq ${a.req ? 'on' : ''}">${a.req ? 'Required' : 'Optional'}</span></span><span class="muted" style="font-size:15px;line-height:20px">${ph === 'after' ? a.ha : a.h}</span>${mine ? `<span class="rbtns${a.req ? '' : ' r3'}"><label class="retake">Retake<input type="file" accept="image/*" capture="environment" data-shot="${ph}-${i}"></label><label class="retake">From library<input type="file" accept="image/*" data-shot="${ph}-${i}"></label>${a.req ? '' : `<button type="button" class="retake" data-a="shotDel" data-v="${ph}-${i}">Remove</button>`}</span>` : ''}</div></div></div>`;
   }).join('')}</div>`;
 }
-function expectList(j, ph) {
-  const r = j.report; const row = (done, req, t, sub, n) => `<div class="row erow"><span class="echk ${done ? 'on' : ''}">${done ? I.tick('#FFFFFF', 12) : ''}</span><span class="grow"><span>${t}</span>${sub ? `<span class="sub">${sub}</span>` : ''}</span><span class="rq ${req ? 'on' : ''}">${n != null ? n : ''}${req ? 'Required' : 'Suggested'}</span></div>`;
-  const nOpt = OPT.filter((i) => r.photos[ph][i]).length; const nReq = REQ.length - reqLeft(r, ph);
-  let h = `<h2 class="sec">What to add</h2><div class="group">`;
-  if (ph === 'before') {
-    h += row(nReq === REQ.length, true, '2 photos of the whole fixture', 'From the front corners', nReq + '/2 · ');
-    h += row(nOpt > 0, false, '1–2 photos of the issue', 'Before you fix it', nOpt ? nOpt + ' · ' : null);
-  } else {
-    const rp = replacedParts(r); const av = alarmVids(r).length; const alarm = isAlarmJob(j);
-    h += row(nReq === REQ.length, true, '2 after photos of the whole fixture', 'Same corners as before', nReq + '/2 · ');
-    h += row(nOpt > 0, false, '1–2 photos of the fix', 'The issue, now solved', nOpt ? nOpt + ' · ' : null);
-    if (rp.length) { const d = rp.filter((x) => x.photos.length).length; h += row(d === rp.length, true, 'A photo of each part you replaced', rp.length + (rp.length === 1 ? ' part' : ' parts'), d + '/' + rp.length + ' · '); }
-    h += row(av > 0, false, 'Alarm test video', alarm ? 'Show that no alarm goes off' : 'Only for alarm tickets', av ? av + ' · ' : null);
-  }
-  return h + `</div>`;
-}
 function alarmCard(j) {
   const r = j.report; const vs = alarmVids(r); const up = xupFor(j).filter(([, x]) => x.tag === 'alarm'); const alarm = isAlarmJob(j);
   const tiles = vs.map(([x, i]) => `<div class="xtile"><button type="button" class="xopen" data-a="sheet" data-v="extra:${j.id}|${i}" aria-label="Open alarm test video">${x.poster ? pimg(x.poster, '') : '<span class="xnone"></span>'}<span class="xplay">${I.play}</span>${x.dur ? `<span class="vlen">${fmtLen(x.dur)}</span>` : ''}</button><button type="button" class="xdel" data-a="extraDel" data-v="${i}" aria-label="Remove">✕</button></div>`).join('')
@@ -1990,7 +1970,6 @@ function reportFlow(j) {
     if (j.videos.some(videoBy)) h += `<div style="margin-top:14px">${vidButton(j)}</div>`;
     if (j.issue || j.solution) h += `<div class="card" style="margin-top:14px;gap:4px"><span class="cap">Issue</span><span style="font-size:15px;line-height:21px">${esc(j.issue || '\u2013')}</span><span class="cap" style="margin-top:6px">Solution</span><span style="font-size:15px;line-height:21px;color:var(--fg2)">${esc(j.solution || '\u2013')}</span></div>`;
     if (j.tools.length) h += `<h2 class="sec">Bring with you · ${j.tools.length}</h2><div class="group">${j.tools.map((t) => `<div class="row" style="font-size:15px">${I.tick('var(--green)', 16)}<span class="grow">${esc(t)}</span></div>`).join('')}</div>`;
-    h += expectList(j, 'before');
     h += `<h2 class="sec">Whole fixture · ${REQ.length - reqLeft(r, 'before')}/${REQ.length}</h2>` + shotCards(j, 'before', REQ);
     h += `<h2 class="sec">The issue <span class="muted" style="text-transform:none;letter-spacing:0">optional</span></h2>` + shotCards(j, 'before', OPT);
     h += extrasBlock(j, true);
@@ -2027,7 +2006,6 @@ function reportFlow(j) {
     h += `${miss.length ? `<p class="foot" id="rmiss" style="color:var(--orange);margin-top:18px">Still needed: ${miss.map(esc).join(' · ')}</p>` : '<p class="foot" id="rmiss"></p>'}<div style="margin-top:8px"><button type="button" class="btn" data-a="stepNext" id="s2next" ${miss.length ? 'disabled' : ''}>${miss.length ? 'Answer all questions and sign' : 'Continue to after photos'}</button></div>`;
   } else {
     h += title('Now the work is done: the same two corners, the fix, and the parts you replaced. Your before photo sits next to each one.');
-    h += expectList(j, 'after');
     h += `<h2 class="sec">Whole fixture · ${REQ.length - reqLeft(r, 'after')}/${REQ.length}</h2>` + shotCards(j, 'after', REQ);
     h += `<h2 class="sec">The fix <span class="muted" style="text-transform:none;letter-spacing:0">optional</span></h2>` + shotCards(j, 'after', OPT);
     const rp = replacedParts(r);
