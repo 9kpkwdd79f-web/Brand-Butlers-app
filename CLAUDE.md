@@ -47,6 +47,7 @@
 - Dynamic's site logs out after some hours (seen 25 Nov 2026: signed in 20:28, logged out by 09:50). A run that finds the sign-in page stops and reports it.
 - Tickets that leave Dynamic's In progress list get `gone_at` (migration `dynamic_gone`, Mathias 25 Nov 2026) and are hidden from the `dyn` list; if one comes back, the next run clears `gone_at`. The run only marks tickets gone when it read the list successfully (at least one row).
 - Written to table `dynamic_tickets` (migration `dynamic_inbox`; admins only via RLS): upsert on `wo`, `last_seen` updated, never touch rows that already have `job_id` or `dismissed`. `jobs` got `programme`, `issue`, `solution`, `target_date`; `my_jobs()` returns them to installers.
+- Linking (fixed 2 Dec 2026): trigger `link_dynamic_job` on jobs (insert / ticket change) sets `dynamic_tickets.job_id` for the matching WO (migration `dynamic_link_jobs`, also backfilled empty issue/solution/target/programme), and the app hides any Dynamic row whose WO already is a ticket. So a WO leaves the list as soon as a ticket exists, however it was created.
 - App: Overview alert "N new tickets from Dynamic" → sheet `dyn` (Plan ticket = `planDyn`, prefilled New ticket with issue/solution/target date, links `dynamic_tickets.job_id` on create; "Not for us" = `dynDismiss`). Issue and solution show on the ticket form (`PT.issue`, full width), admin ticket view, installer job card and report step 1.
 - Scope: all four countries (Mathias, 24 Nov 2026). Schedule: 10:00 and 15:00 Europe/Oslo, scheduled task on the Mac mini.
 

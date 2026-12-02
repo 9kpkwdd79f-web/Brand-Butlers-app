@@ -844,7 +844,8 @@ async function loadAll() {
   let jobs, reports;
   if (me.admin) {
     const [ps, st, js, rs, tp, tl, vd, pc, dyq] = await Promise.all([sb.from('profiles').select('*'), sb.from('stores').select('*'), sb.from('jobs').select('*'), sb.from('reports').select('*'), sb.from('templates').select('*'), sb.from('tools').select('*'), sb.from('videos').select('*'), sb.from('parts_catalog').select('*'), sb.from('dynamic_tickets').select('*')]);
-    S.dyn = ((dyq || {}).data || []).filter((x) => !x.job_id && !x.dismissed && !x.gone_at).map((x) => ({ wo: x.wo, c: x.country, storeId: x.store_id, appleId: x.apple_id, store: x.store_name, addr: x.address, programme: x.programme, issue: x.issue, solution: x.solution, target: x.target_date, status: x.dyn_status || '', seen: x.first_seen }));
+    const tix = new Set(((js || {}).data || []).map((j) => String(j.ticket || '').trim()));
+    S.dyn = ((dyq || {}).data || []).filter((x) => !x.job_id && !x.dismissed && !x.gone_at && !tix.has(String(x.wo).trim())) // a ticket already in the app is never "new".map((x) => ({ wo: x.wo, c: x.country, storeId: x.store_id, appleId: x.apple_id, store: x.store_name, addr: x.address, programme: x.programme, issue: x.issue, solution: x.solution, target: x.target_date, status: x.dyn_status || '', seen: x.first_seen }));
     S.templates = ok(tp).map((t) => ({ id: t.id, name: t.name, tools: t.tools || [], parts: t.parts || [], videos: t.video_ids || [] })).sort((a, b) => a.name.localeCompare(b.name));
     S.videos = ok(vd).map(toVideo).sort((a, b) => a.title.localeCompare(b.title));
     S.tools = ok(tl).map((t) => ({ id: t.id, name: t.name })).sort((a, b) => a.name.localeCompare(b.name));
@@ -3580,7 +3581,8 @@ const A = {
     const st = S.stores.find((y) => y.id === x.storeId) || S.stores.find((y) => y.c === x.c && y.appleId && y.appleId === x.appleId);
     d.store = st ? st.id : null; d.storeName = st ? '' : x.store;
     const ins = installers(d.c); if (!ins.some((u) => u.id === d.lead)) d.lead = ins.length === 1 ? ins[0].id : null;
-    d.programme = (st && st.program) || x.programme; // the app's store list wins over Dynamic d.issue = x.issue; d.solution = x.solution; d.target = x.target; d.fromDyn = x.wo;
+    d.programme = (st && st.program) || x.programme; // the app's store list wins over Dynamic
+    d.issue = x.issue; d.solution = x.solution; d.target = x.target; d.fromDyn = x.wo;
     if (x.target && x.target >= isoOf(today0())) d.date = x.target;
     S.draft = d; S.view = null; S.tab = 'new'; U.sheet = null; renderSheet(); render(false); window.scrollTo(0, 0);
   },
